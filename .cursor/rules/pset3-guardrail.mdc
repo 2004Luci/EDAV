@@ -1,0 +1,75 @@
+---
+description: PSet 3 Fall 2026 guardrail — handout, rubric (50 pts), and class-slide practices
+globs: p3/**
+alwaysApply: false
+---
+
+# PSet 3 Guardrail (EDAV Fall 2026)
+
+Sources of truth (in order): `p3/PSet3-2026.pdf` / `p3/PSet3-2026.qmd`, Canvas rubric (50 pts), class slides in `slides/` (especially `18-SpatialData.pdf`, `19-SpatialPt2.pdf`, `16-Color.pdf`, histogram slides `03`/`04`). Do not invent extra requirements. Slides may show packages like `cartogram` / `choroplethr` — **do not use them** on this assignment (handout package limit wins).
+
+## Hard constraints (fail if violated)
+
+- **Packages only:** `tidyverse` + `sf` + `tidycensus` + `ggdensity` + `tmap`. No others.
+- **tmap v4** for Q1–Q3. **Q4:** `sf` + `ggplot2` + `ggdensity` only.
+- **Census API:** key only in local `.Renviron`; never in submission. Pull once → **save locally** → **comment out API calls**.
+- **Exact data specs:** Q2 MHI **block group** Westchester **2024**; Q3 bachelor’s by **tract** 2024, then % of pop **25+**.
+- Simple, readable class-style code; wrap so PDF doesn’t cut off. Download shapes locally; no need to submit bulky files.
+
+## Class-slide practices to follow
+
+### Spatial (`18`, `19`)
+- Map when **geography matters**; respect that political units differ (towns ≠ school districts ≠ tracts).
+- **Choropleth counts can mislead** (land-area / population size) — Q3a counts vs Q3b rates is intentional; discuss that.
+- **tmap v4 patterns from class:** `read_sf()`; `tm_shape() + tm_polygons()`; labels via `tm_text(...)`; join attributes then map; overlay layers with additional `tm_shape()`.
+- Fill scales (class examples):
+  - continuous: `tm_scale_continuous(values = "brewer.blues")`
+  - **linear breaks:** `tm_scale(... breaks = c(...))` or interval style `"pretty"` / equal — **required for 3b**
+  - other break methods for **3d:** e.g. `tm_scale_intervals(style = "quantile")`, Jenks/`"jenks"` / `"fisher"`; make method obvious in legend labels/title
+- Legends: clear, often landscape / bottom; `frame = FALSE` as in slides when helpful.
+- Point maps: lat/long with `ggplot` + `geom_point`; density maps for clusters (Q4 → `ggdensity`).
+
+### Color (`16`)
+- Prefer **sequential**, high-contrast, perceptually sensible palettes for choropleths (e.g. Brewer blues/sequential; avoid rainbow).
+- Keep **same fill colors** between choropleth and matching histogram (3c).
+- Colorblind-aware choices when easy (sequential Brewer / viridis family via allowed packages only).
+
+### Histograms (`03`/`04`)
+- For MHI (2b) and bachelor’s bins (3c): choose sensible `binwidth`/`breaks`; for 3c align breaks/colors with the map’s scale breaks.
+
+## Rubric checklist (50 pts)
+
+### 1. Towns & school districts — 12 (sf + tmap v4)
+- **1a (4):** Side-by-side municipal + school-district maps; **region labels**.
+- **1b (2):** Written observations.
+- **1c (3):** Municipal map + **Bedford SD** overlay layer.
+- **1d (3):** Towns intersecting Bedford SD (spatial intersection).
+
+### 2. Median household income — 12 (tidycensus + tmap v4)
+- **2a (2):** Geographies available via tidycensus; **cite source**.
+- **2b (4):** 2024 MHI block groups; **histogram** + observation.
+- **2c (2):** MHI choropleth (labels not required).
+- **2d (2):** Add school-district boundaries.
+- **2e (2):** Patterns across **and** within districts.
+
+### 3. Bachelor’s degrees — 14 (tidycensus + tmap v4)
+- **3a (4):** Counts choropleth (25+ with bachelor’s) by tract.
+- **3b (4):** % of 25+; choropleth with **linear** fill breaks.
+- **3c (2):** Histogram of those bins, **same colors** as 3b + observation.
+- **3d (2):** Two more choropleths with **different** break methods; method clearly conveyed.
+- **3e (2):** Pros/cons of break methods (all-or-nothing).
+
+### 4. Utility poles — 12 (sf + ggplot2 + ggdensity)
+- **4a (2):** Load poles; show dataset dimensions.
+- **4b (3):** Point plot (no basemap required).
+- **4c (2):** `ggdensity` heatmap.
+- **4d (3):** Municipal boundaries **with labels** (all-or-nothing).
+- **4e (2):** Most prominent high-density town cluster (all-or-nothing).
+
+## Before finishing
+
+1. No forbidden packages / no API key in files.
+2. API commented; local saved data used.
+3. Every `1a`–`4e` has required plot and/or text.
+4. tmap v4; Q1/Q4 labels where required; 3b linear breaks; 3c matching colors.
+5. Render PDF; nothing cut off.

@@ -1,0 +1,26 @@
+# secrets / local env
+.env
+.Renviron
+**/.Renviron
+
+# R / Quarto junk
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*_cache/
+*_files/
+
+# local data downloads (do not submit bulky GIS/Census extracts)
+p3/data/
+p3/**/*.shp
+p3/**/*.dbf
+p3/**/*.shx
+p3/**/*.prj
+p3/**/*.cpg
+p3/**/*.sbn
+p3/**/*.sbx
+p3/**/*.gpkg
+p3/**/*.geojson
+p3/**/*.rds
+p3/**/*.rda
