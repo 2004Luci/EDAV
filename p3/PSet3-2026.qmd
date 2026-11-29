@@ -1,0 +1,88 @@
+---
+title: "EDAV Problem Set 3 Fall 2026"
+authors:
+execute:
+  cache: true
+  echo: true
+format:
+  pdf:
+    fig-width: 7
+    fig-height: 5
+---
+
+### Resources for this assignment
+
+*Geocompution with R*, *Spatial Data Visualization with tmap*
+[https://geocompx.org/](https://geocompx.org/)
+
+Westchester County, New York data: [https://gis.westchestergov.com/](https://gis.westchestergov.com/)
+
+Census data with **tidycensus** package: *Analyzing US Census Data: Methods, Maps, and Models in R* [https://walker-data.com/census-r/](https://walker-data.com/census-r/)
+
+NOTES
+
+For **tidycensus** you will need to set up a Census API key. After calling the API and getting the data, save it locally and comment out the API call lines. Work with your saved local copy to avoid making repeated calls for the same data, to save time waiting for the data, and to be able to work without an internet connection. Do not share your API key in your assignment. You may store it *locally* in `.Renviron`. 
+
+The only packages you need for this assignment in addition to **tidyverse** packages are **sf**, **tidycensus**, **ggdensity**, and **tmap**. Be sure to use the latest versions of all packages. Do not use any additional packages. 
+
+Keep your code simple and human readable, in the style we've been using in class. Download the shape and data files you need first. You do not have to submit them with the assignment.
+
+### 1. Westchester County Towns and School Districts
+
+Use **sf** and **tmap** (version 4 code).
+
+a) Obtain shape file data from [https://gis.westchestergov.com/](https://gis.westchestergov.com/) to draw side-by-side maps of Westchester municipal boundaries and Westchester school district boundaries. Label the regions on the maps.
+
+          
+b) What do you observe?
+
+c) Add the Bedford school district as an additional layer on the municipal boundaries map. 
+
+d) Which towns have areas included in the Bedford school district?
+
+### 2. Median Household Income
+
+Use **tidycensus** (see NOTES above) and **tmap** (version 4 code). 
+
+Maps do not need to be labeled.
+
+a) Which geographic areas (states, counties, etc.) are available through **tidycensus**? Cite your source.
+
+b) Get data for median household income (MHI) by census **block group** in Westchester County in 2024. Draw a histogram of MHI. What do you observe?
+
+c) Draw a choropleth map of MHI for Westchester County using the same data.
+
+d) Add school district boundaries to the choropleth.
+
+e) Describe observed patterns across and within school districts.
+
+### 3. Bachelors degrees
+
+Use **tidycensus** (see NOTES above) and **tmap** (version 4 code).
+
+Maps do not need to be labeled.
+
+a) Get data for the total number of people over 25 years with bachelor's degrees by census **tract** in Westchester County in 2024. Draw a choropleth map.
+
+b) The graph from part a) is potentially misleading because it doesn't take population into account. Create a new measure for bachelor's degrees as a percentage of the total population over 25 years and redraw using linear fill scale breaks. 
+
+c) Add a histogram showing the distribution of the bins, using the same fill colors as in the map. What do you observe?
+
+d) Draw two more choropleths with the same data, changing the fill scale breaks from what you used in part b). Be sure that your graphs convey the scale break method in as clear a way as possible.
+
+e) Discuss the results of part d). What are advantages and disadvantages of the different methods?
+
+### 4. Utility Poles
+
+Use **sf** and **ggplot2**
+
+a) Obtain the coordinate locations of utility poles in Westchester County from [https://gis.westchestergov.com/](https://gis.westchestergov.com/). Show the dimensions of the dataset.
+
+b) Plot the locations of the points. You do not need to show a background map.
+
+c) Create a density heatmap of the utility poles using the **ggdensity** package. 
+
+d) Add municipal boundaries with labels. 
+
+e) Describe the most prominent cluster of towns in terms of utility pole density. 
+
