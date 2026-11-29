@@ -23,7 +23,7 @@ library(tmap)
 library(ggdensity)
 
 # Census API key lives in a local .Renviron as CENSUS_API_KEY
-# (read automatically by tidycensus; never written in this file)
+# (read automatically by tidycensus)
 
 data_dir <- "data"
 
@@ -138,7 +138,7 @@ Source: Walker and Herman, "Basic usage of tidycensus", *Geography in tidycensus
 mhi_path <- file.path(data_dir, "westchester_mhi_bg_2024.rds")
 
 # Block groups are not published in ACS 1-year; use ACS 5-year (2020-2024).
-# One-time API pull — run once, then keep commented:
+# One-time API pull
 # mhi_bg <- get_acs(
 #   geography = "block group",
 #   variables = "B19013_001",
@@ -239,7 +239,7 @@ Counts use ACS table **B15003** (educational attainment for people 25+): bachelo
 bach_path <- file.path(data_dir, "westchester_bach_tract_2024.rds")
 
 # Tracts at this detail use ACS 5-year (2020-2024), same vintage as Q2.
-# One-time API pull — run once, then keep commented:
+# One-time API pull
 # bach_tract <- get_acs(
 #   geography = "tract",
 #   variables = c(bachelors = "B15003_022", pop25 = "B15003_001"),
