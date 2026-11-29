@@ -22,13 +22,21 @@ library(tidycensus)
 library(tmap)
 library(ggdensity)
 
-# Census key from local .Renviron only (never hard-code / commit the key)
-census_api_key(Sys.getenv("CENSUS_API_KEY"), install = FALSE)
+# Census API key lives in a local .Renviron as CENSUS_API_KEY
+# (read automatically by tidycensus; never written in this file)
 
 data_dir <- "data"
+
+# project to UTM 18N (meters) so areas are planar
+# Briarcliff Manor and Mamaroneck Village come in two pieces each,
+# so combine pieces into one polygon per municipality
 muni <- read_sf(file.path(data_dir, "municipal.geojson")) |>
-  st_make_valid()
+  st_transform(32618) |>
+  st_make_valid() |>
+  group_by(NAME) |>
+  summarise()
 school <- read_sf(file.path(data_dir, "school_districts.geojson")) |>
+  st_transform(32618) |>
   st_make_valid()
 ```
 
@@ -66,7 +74,7 @@ tmap_arrange(muni_map, school_map, ncol = 2)
 
 #### b)
 
-Municipal boundaries and school districts are different partitions of the same county. There are 45 municipalities and 41 school districts. Districts often cut across town lines (one district covers pieces of several towns), so the two maps do not line up region-for-region.
+The two maps divide the county in different ways. There are 43 municipalities and 41 school districts, and their borders mostly do not line up. Many school districts cover parts of several towns (for example, Bedford covers parts of five), and many towns are split among several districts. Some school districts share a name with a town but have a different shape. The cities (Yonkers, Mount Vernon, New Rochelle, White Plains, Rye, Peekskill) are where the two systems match most closely. In the north, towns and districts are large; in the south, both are small and packed together.
 
 #### c)
 
@@ -88,28 +96,18 @@ tm_shape(muni) +
 
 ```{r}
 #| label: q1d-towns
-bedford_towns <- muni |>
+# share of each town's area that falls inside the Bedford district
+muni |>
+  mutate(town_area = st_area(geometry)) |>
   st_intersection(bedford_sd) |>
-  mutate(inter_area = as.numeric(st_area(geometry))) |>
+  mutate(pct_in_bedford = as.numeric(st_area(geometry) / town_area) * 100) |>
   st_drop_geometry() |>
-  left_join(
-    muni |>
-      mutate(town_area = as.numeric(st_area(geometry))) |>
-      st_drop_geometry() |>
-      select(NAME, town_area),
-    by = "NAME"
-  ) |>
-  mutate(pct_of_town = 100 * inter_area / town_area) |>
-  filter(pct_of_town > 0.1) |>
-  arrange(desc(pct_of_town)) |>
-  select(NAME, pct_of_town)
-
-bedford_towns
+  filter(pct_in_bedford > 0.1) |>
+  select(NAME, pct_in_bedford) |>
+  arrange(desc(pct_in_bedford))
 ```
 
-Towns with a meaningful share of area in the Bedford school district:
-**Bedford, Mount Kisco, Pound Ridge, New Castle, and North Castle.**
-(Mount Kisco is fully inside the district. Tiny digitizing slivers in Somers/Lewisboro are ignored.)
+Towns with area in the Bedford school district: **Mount Kisco** (all of it), **Pound Ridge** (most of it), **Bedford** (about two-thirds), and parts of **New Castle** and **North Castle**. Somers and Lewisboro only touch the district boundary (less than 0.1% of their area, a digitizing sliver), so they are not counted.
 
 ### 2. Median Household Income
 
@@ -117,7 +115,21 @@ Use **tidycensus** and **tmap** (version 4). Maps do not need to be labeled.
 
 #### a)
 
-Through **tidycensus**, ACS/decennial tables are available for many Census geographies, including nation, regions/divisions, states, counties, tracts, **block groups**, places, ZCTAs, metro/micro areas, PUMAs, congressional districts, and other summary levels (availability depends on survey and year). Source: tidycensus documentation and Walker, *Analyzing US Census Data* ([https://walker-data.com/census-r/](https://walker-data.com/census-r/); see also `?get_acs`).
+tidycensus supports these geographies (passed to the `geography` argument of `get_acs()` / `get_decennial()`):
+
+- us, region, division
+- state, county, county subdivision
+- tract, block group, block (block: decennial only)
+- place, urban area, ZIP code tabulation area (zcta)
+- metropolitan/micropolitan statistical area (cbsa), metropolitan division, combined statistical area, New England city and town area (and combined)
+- congressional district, state legislative district (upper and lower chamber), voting district (2020 decennial only)
+- school district (elementary, secondary, unified)
+- public use microdata area (PUMA, ACS only)
+- American Indian / Alaska Native / Hawaiian home land areas, Alaska Native regional corporation, tribal census tract
+
+Not every geography is available for every survey and year. For example, the ACS 1-year only covers areas with 65,000+ people, so block groups require the ACS 5-year.
+
+Source: Walker and Herman, "Basic usage of tidycensus", *Geography in tidycensus* table, [https://walker-data.com/tidycensus/articles/basic-usage.html](https://walker-data.com/tidycensus/articles/basic-usage.html).
 
 #### b)
 
@@ -143,28 +155,40 @@ mhi_bg <- readRDS(mhi_path)
 
 ```{r}
 #| label: fig-2b
-ggplot(st_drop_geometry(mhi_bg), aes(estimate)) +
-  geom_histogram(bins = 30, fill = "grey35", color = "white") +
-  labs(x = "Median household income ($)", y = "Block groups") +
+ggplot(st_drop_geometry(mhi_bg), aes(estimate / 1000)) +
+  geom_histogram(binwidth = 10, boundary = 0,
+                 fill = "cornflowerblue", color = "white") +
+  labs(x = "Median household income ($1,000s)", y = "Block groups") +
   theme_minimal(12)
 ```
 
 ```{r}
+#| label: q2b-summary
 summary(mhi_bg$estimate)
 ```
 
-MHI is right-skewed across 725 block groups (median about $137k; mean higher). There is a pile-up at the ACS top-code ($250,001+) and about 75 block groups with missing estimates. A smaller lower tail sits well below $90k.
+Observations:
+
+- The distribution is wide and right-skewed: the median is about \$137k and the middle half runs from about \$89k to \$209k.
+- There is a tall spike in the last bin. The ACS caps reported MHI at \$250,001 ("250,000+"), so every block group above that value is stacked there and the true upper tail is hidden.
+- A smaller group of block groups sits below \$75k, with a few far lower (down to about \$2.5k). These very small values come from small samples and are uncertain.
+- 75 of the 725 block groups (about 10%) have no MHI estimate (too few households sampled), so they are missing from the histogram.
 
 #### c)
 
 ```{r}
 #| label: fig-2c
 #| fig-height: 6
+# $250,001 is the ACS top-code, so the last class is "250k+"
+mhi_labels <- c("0-50k", "50-100k", "100-150k", "150-200k",
+                "200-250k", "250k+")
+
 tm_shape(mhi_bg) +
   tm_polygons(
     fill = "estimate",
     fill.scale = tm_scale_intervals(style = "pretty",
-                                    values = "brewer.blues"),
+                                    values = "brewer.blues",
+                                    labels = mhi_labels),
     fill.legend = tm_legend(title = "MHI",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -183,7 +207,8 @@ tm_shape(mhi_bg) +
   tm_polygons(
     fill = "estimate",
     fill.scale = tm_scale_intervals(style = "pretty",
-                                    values = "brewer.blues"),
+                                    values = "brewer.blues",
+                                    labels = mhi_labels),
     fill.legend = tm_legend(title = "MHI",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -197,9 +222,9 @@ tm_shape(mhi_bg) +
 
 #### e)
 
-**Across districts:** high-MHI districts include places like Scarsdale, Chappaqua, Blind Brook, Briarcliff Manor, Edgemont, and Mamaroneck (many block groups at/near the ACS top-code). Lower medians appear in Mount Vernon, Peekskill, Yonkers, and Port Chester–Rye.
+**Across districts:** income differs a lot from district to district. Scarsdale (every block group at the \$250k+ cap), Briarcliff Manor, Chappaqua, Edgemont, Blind Brook, Byram Hills, Katonah-Lewisboro and Rye City are almost entirely dark. Mount Vernon, Peekskill, Yonkers, Tarrytown, Port Chester-Rye and Elmsford are much lighter, with typical block groups around \$85k-\$105k. The richest districts are in the middle and east of the county; the lower-income ones are the older cities in the south and along the Hudson River.
 
-**Within districts:** several districts still mix high and low block groups (large within-district IQRs in places like New Rochelle, Pleasantville, Harrison, Bedford, and White Plains). School-district borders do not make income uniform inside them.
+**Within districts:** some districts are fairly uniform (Scarsdale, Briarcliff Manor), but many are very mixed. New Rochelle runs from about \$24k to the \$250k cap, and White Plains, Harrison, Bedford, Pleasantville and Mamaroneck also put very high and much lower block groups side by side. Even Yonkers and Mount Vernon, mostly light, have a few dark pockets. A single district-level number would hide these differences.
 
 ### 3. Bachelor's degrees
 
@@ -248,109 +273,103 @@ tm_shape(bach_tract) +
   tm_title("People 25+ with bachelor's degree (counts by tract)")
 ```
 
-Raw counts can look higher simply because a tract has more adults, not a higher share with degrees.
+Tracts with more adults tend to have larger counts, so the darkest tracts are partly just the most populous ones, not necessarily the ones where degrees are most common.
 
 #### b)
 
 ```{r}
 #| label: fig-3b
 #| fig-height: 6
-# linear = equal-interval breaks
-n_bins <- 5
+# linear breaks: equal 10-point steps
+bach_breaks <- seq(0, 60, by = 10)
+bach_labels <- c("0-10", "10-20", "20-30", "30-40", "40-50", "50-60")
+
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale_intervals(
-      style = "equal",
-      n = n_bins,
-      values = "brewer.purples"
-    ),
-    fill.legend = tm_legend(
-      title = "% with bachelor's (linear/equal breaks)",
-      orientation = "landscape",
-      position = tm_pos_out("center", "bottom"),
-      frame = FALSE
-    ),
+    fill.scale = tm_scale(breaks = bach_breaks,
+                          values = "brewer.purples",
+                          labels = bach_labels),
+    fill.legend = tm_legend(title = "% with bachelor's",
+                            orientation = "landscape",
+                            position = tm_pos_out("center", "bottom"),
+                            frame = FALSE),
     col = "white", lwd = 0.2
   ) +
-  tm_title("Percent of adults 25+ with bachelor's (linear breaks)")
+  tm_title("Bachelor's as % of population 25+ (linear breaks)")
 ```
 
 #### c)
 
 ```{r}
 #| label: fig-3c
-pct <- bach_tract$pct_bach
-brks <- seq(min(pct, na.rm = TRUE), max(pct, na.rm = TRUE),
-            length.out = n_bins + 1)
-pal <- hcl.colors(n_bins, "Purples", rev = TRUE)
-
-bach_bins <- st_drop_geometry(bach_tract) |>
-  filter(!is.na(pct_bach)) |>
-  mutate(bin = cut(pct_bach, breaks = brks, include.lowest = TRUE))
-
-ggplot(bach_bins, aes(bin, fill = bin)) +
-  geom_bar() +
-  scale_fill_manual(values = pal, drop = FALSE) +
-  labs(x = "% bachelor's bins (linear breaks)", y = "Tracts",
-       fill = NULL) +
-  theme_minimal(12) +
-  theme(axis.text.x = element_text(angle = 30, hjust = 1),
-        legend.position = "none")
+#| fig-height: 6
+# same map and scale as b), with a histogram of the bins added
+tm_shape(bach_tract) +
+  tm_polygons(
+    fill = "pct_bach",
+    fill.scale = tm_scale(breaks = bach_breaks,
+                          values = "brewer.purples",
+                          labels = bach_labels),
+    fill.legend = tm_legend(title = "% with bachelor's", frame = FALSE),
+    fill.chart = tm_chart_histogram(),
+    col = "white", lwd = 0.2
+  ) +
+  tm_title("Bachelor's as % of population 25+ (linear breaks)")
 ```
 
-With equal/linear breaks, tracts are not evenly spread across bins — some bins are crowded and others sparse — so the map’s color classes do not each represent the same number of tracts.
+Observations: the bins are very uneven. Most tracts are in the middle: 91 tracts in 20-30% and 69 in 30-40%, together about two-thirds of all tracts. 53 are in 10-20%, only 12 in 0-10%, 14 in 40-50%, and just 1 above 50%. So most of the map is drawn in two middle shades, and the lightest and darkest colors are used for only a few tracts, which makes those few tracts stand out.
 
 #### d)
 
 ```{r}
 #| label: fig-3d-quantile
-#| fig-height: 5.5
+#| fig-height: 6
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale_intervals(
-      style = "quantile",
-      n = n_bins,
-      values = "brewer.purples",
-      labels = c("Q1 (lowest)", "Q2", "Q3", "Q4", "Q5 (highest)")
-    ),
-    fill.legend = tm_legend(
-      title = "Quantile breaks",
-      orientation = "landscape",
-      position = tm_pos_out("center", "bottom"),
-      frame = FALSE
-    ),
+    fill.scale = tm_scale_intervals(style = "quantile", n = 5,
+                                    values = "brewer.purples"),
+    fill.legend = tm_legend(title = "% with bachelor's", frame = FALSE),
+    fill.chart = tm_chart_histogram(),
     col = "white", lwd = 0.2
   ) +
-  tm_title("Percent bachelor's - quantile breaks")
+  tm_title("Quantile breaks (equal number of tracts per class)")
 ```
 
 ```{r}
 #| label: fig-3d-jenks
-#| fig-height: 5.5
+#| fig-height: 6
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale_intervals(
-      style = "jenks",
-      n = n_bins,
-      values = "brewer.purples"
-    ),
-    fill.legend = tm_legend(
-      title = "Jenks natural breaks",
-      orientation = "landscape",
-      position = tm_pos_out("center", "bottom"),
-      frame = FALSE
-    ),
+    fill.scale = tm_scale_intervals(style = "jenks", n = 5,
+                                    values = "brewer.purples"),
+    fill.legend = tm_legend(title = "% with bachelor's", frame = FALSE),
+    fill.chart = tm_chart_histogram(),
     col = "white", lwd = 0.2
   ) +
-  tm_title("Percent bachelor's - Jenks breaks")
+  tm_title("Jenks natural breaks (breaks at gaps in the data)")
 ```
 
 #### e)
 
-**Linear/equal breaks** keep class widths constant in %-point units, which is easy to read as a numeric scale, but can leave almost empty classes if the distribution is skewed. **Quantile breaks** force similar numbers of tracts into each class, which uses the color range evenly, but class widths in %-points become uneven and can exaggerate small differences. **Jenks** tries to put breaks where values cluster, which often matches natural groups in the data, but break locations are harder to explain and change if the data change. Choice depends on whether you care more about equal numeric steps, equal group sizes, or data-driven clusters.
+**Results:** both maps in d) show much more variation than the linear map in b). The general pattern is the same in all three: the highest shares are in the north-east (Bedford, Pound Ridge, North Salem, Lewisboro), along the Long Island Sound side, and in a band through Scarsdale and Bronxville. The lowest shares are in the southern cities (Yonkers, Mount Vernon) and parts of Peekskill, Ossining and Port Chester. The two maps look similar at the top, where both darkest classes start near 34-35%. The difference is at the bottom. In the quantile map the lightest color covers everything below 18% (48 tracts), so much of the south-west looks equally low. Jenks gives the lightest color only to the 14 tracts below about 11%, so the few very low tracts stand out from the rest.
+
+**Linear (equal-width) breaks**, part b)
+
+- Advantages: easy to read and explain; each color step is the same 10 percentage points, so color differences mean the same thing everywhere on the scale.
+- Disadvantages: because the data are bunched in the middle, most tracts get two colors and the extreme classes are nearly empty. Differences among the many middle tracts are hidden.
+
+**Quantile breaks**
+
+- Advantages: each color has about the same number of tracts, so the whole palette is used and the map shows clear relative rankings (lowest fifth to highest fifth).
+- Disadvantages: class widths are uneven (here the middle classes are about 5 points wide but the top and bottom classes about 20), so tracts with nearly the same value can get different colors, and very different values can share one color. It can exaggerate small differences in the middle and understate extremes.
+
+**Jenks natural breaks**
+
+- Advantages: breaks are placed at natural gaps in the data, so tracts in the same class are as similar as possible and real groupings stand out.
+- Disadvantages: the break values are irregular and hard to explain, they change whenever the data change (hard to compare across years or places), and the method is less familiar to readers.
 
 ### 4. Utility Poles
 
@@ -369,10 +388,10 @@ dim(poles)
 
 ```{r}
 #| label: fig-4b
-ggplot(poles, aes(lon, lat)) +
-  geom_point(size = 0.05, alpha = 0.25) +
-  coord_equal() +
-  labs(x = "Longitude", y = "Latitude") +
+poles_sf <- st_as_sf(poles, coords = c("lon", "lat"), crs = 4326)
+
+ggplot(poles_sf) +
+  geom_sf(size = 0.05, alpha = 0.25) +
   theme_minimal(12)
 ```
 
@@ -381,10 +400,10 @@ ggplot(poles, aes(lon, lat)) +
 ```{r}
 #| label: fig-4c
 ggplot(poles, aes(lon, lat)) +
-  geom_hdr(aes(fill = after_stat(probs)), method = "kde") +
-  coord_equal() +
-  scale_fill_viridis_d(name = "prob") +
-  labs(x = "Longitude", y = "Latitude") +
+  geom_hdr(aes(fill = after_stat(probs)), alpha = 1) +
+  scale_fill_brewer(palette = "YlOrRd") +
+  coord_quickmap() +
+  labs(x = "Longitude", y = "Latitude", fill = "Highest density\nregion") +
   theme_minimal(12)
 ```
 
@@ -392,21 +411,19 @@ ggplot(poles, aes(lon, lat)) +
 
 ```{r}
 #| label: fig-4d
-#| fig-height: 6
-muni_ll <- st_transform(muni, 4326)
+#| fig-height: 7.5
+muni_ll <- st_transform(muni, 4326)  # same lon/lat as the poles
 
 ggplot() +
   geom_hdr(data = poles, aes(lon, lat, fill = after_stat(probs)),
-           method = "kde", alpha = 0.85) +
+           alpha = 1) +
+  scale_fill_brewer(palette = "YlOrRd") +
   geom_sf(data = muni_ll, fill = NA, color = "black", linewidth = 0.3) +
-  geom_sf_text(data = muni_ll, aes(label = NAME), size = 2,
-               check_overlap = TRUE) +
-  coord_sf(expand = FALSE) +
-  scale_fill_viridis_d(name = "prob") +
-  labs(x = NULL, y = NULL) +
+  geom_sf_text(data = muni_ll, aes(label = NAME), size = 1.8) +
+  labs(x = NULL, y = NULL, fill = "Highest density\nregion") +
   theme_minimal(12)
 ```
 
 #### e)
 
-By poles per km², the densest municipalities are in the **southern urban corridor**, led by places like **Briarcliff Manor, Mamaroneck Village, Mount Vernon, Pelham, Tuckahoe, Port Chester, Bronxville, Yonkers, and New Rochelle**. Absolute pole counts are also highest in Yonkers / New Rochelle / White Plains. Northern towns are much sparser.
+The most prominent cluster is one large, connected high-density region (the 50% region) covering the **southern third of the county**, next to the Bronx. It covers **Yonkers, Mount Vernon, Pelham, Pelham Manor, Bronxville, Tuckahoe, Eastchester, New Rochelle, Scarsdale, Greenburgh and White Plains**, and reaches north through Elmsford and Mount Pleasant toward Pleasantville, and east to Larchmont and Mamaroneck. A separate dense area covers **Port Chester, Rye Brook and Rye**, and there are small dense spots at Peekskill, Ossining and Mount Kisco. These are the most built-up places with the densest street grids. Counting poles per km² confirms this: Mount Vernon, Pelham, Tuckahoe and Port Chester have the most poles per km², and Yonkers has the most poles overall. The large northern towns (Pound Ridge, North Salem, Lewisboro, Bedford) have the lowest density.
