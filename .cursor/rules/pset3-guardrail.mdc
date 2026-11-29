@@ -6,7 +6,7 @@ alwaysApply: false
 
 # PSet 3 Guardrail (EDAV Fall 2026)
 
-Sources of truth (in order): `p3/PSet3-2026.pdf` / `p3/PSet3-2026.qmd`, Canvas rubric (50 pts), class slides in `slides/` (especially `18-SpatialData.pdf`, `19-SpatialPt2.pdf`, `16-Color.pdf`, histogram slides `03`/`04`). Do not invent extra requirements. Slides may show packages like `cartogram` / `choroplethr` — **do not use them** on this assignment (handout package limit wins).
+Sources of truth (in order): `p3/PSet3-2026.pdf` / `p3/PSet3-2026.qmd`, Canvas rubric (50 pts), class slides in `slides/` (especially `18-SpatialData.pdf`, `19-SpatialPt2.pdf`, `16-Color.pdf`, histogram slides `03`/`04`), and the official **tmap 4 cheat sheet** https://r-tmap.github.io/tmap/tmap_cheatsheet.pdf (from r-tmap/tmap#447). Do not invent extra requirements. Slides may show packages like `cartogram` / `choroplethr` — **do not use them** on this assignment (handout package limit wins).
 
 ## Hard constraints (fail if violated)
 
