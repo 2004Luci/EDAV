@@ -22,14 +22,11 @@ library(tidycensus)
 library(tmap)
 library(ggdensity)
 
-# Census API key lives in a local .Renviron as CENSUS_API_KEY
-# (read automatically by tidycensus)
-
+# Census API key is read by tidycensus from a local .Renviron (CENSUS_API_KEY)
 data_dir <- "data"
 
-# project to UTM 18N (meters) so areas are planar
-# Briarcliff Manor and Mamaroneck Village come in two pieces each,
-# so combine pieces into one polygon per municipality
+# UTM 18N (meters) so areas are planar; Briarcliff Manor and
+# Mamaroneck Village come in two pieces each, so merge by NAME
 muni <- read_sf(file.path(data_dir, "municipal.geojson")) |>
   st_transform(32618) |>
   st_make_valid() |>
@@ -137,8 +134,8 @@ Source: Walker and Herman, "Basic usage of tidycensus", *Geography in tidycensus
 #| label: mhi-load
 mhi_path <- file.path(data_dir, "westchester_mhi_bg_2024.rds")
 
-# Block groups are not published in ACS 1-year; use ACS 5-year (2020-2024).
-# One-time API pull
+# Block groups are not in ACS 1-year; use ACS 5-year (2020-2024).
+# One-time API pull:
 # mhi_bg <- get_acs(
 #   geography = "block group",
 #   variables = "B19013_001",
@@ -179,25 +176,22 @@ Observations:
 ```{r}
 #| label: fig-2c
 #| fig-height: 6
-# non-overlapping labels (100k sits in 100,000-149,999, not both bins)
-# last break is ACS top-code $250,001
-mhi_breaks <- c(0, 50000, 100000, 150000, 200000, 250001)
-mhi_labels <- c("0–49,999", "50,000–99,999", "100,000–149,999",
-                "150,000–199,999", "200,000–250,001")
+# last break is the ACS top-code ($250,001)
+mhi_scale <- tm_scale_intervals(
+  style = "fixed",
+  breaks = c(0, 50000, 100000, 150000, 200000, 250001),
+  labels = c("0–49,999", "50,000–99,999", "100,000–149,999",
+             "150,000–199,999", "200,000–250,001"),
+  values = "brewer.blues"
+)
+mhi_legend <- tm_legend(title = "MHI ($)",
+                        orientation = "landscape",
+                        position = tm_pos_out("center", "bottom"),
+                        frame = FALSE)
 
 tm_shape(mhi_bg) +
-  tm_polygons(
-    fill = "estimate",
-    fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = mhi_breaks,
-                                    values = "brewer.blues",
-                                    labels = mhi_labels),
-    fill.legend = tm_legend(title = "MHI ($)",
-                            orientation = "landscape",
-                            position = tm_pos_out("center", "bottom"),
-                            frame = FALSE),
-    col = "white", lwd = 0.1
-  ) +
+  tm_polygons(fill = "estimate", fill.scale = mhi_scale,
+              fill.legend = mhi_legend, col = "white", lwd = 0.1) +
   tm_title("Median household income by block group (2024)")
 ```
 
@@ -207,18 +201,8 @@ tm_shape(mhi_bg) +
 #| label: fig-2d
 #| fig-height: 6
 tm_shape(mhi_bg) +
-  tm_polygons(
-    fill = "estimate",
-    fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = mhi_breaks,
-                                    values = "brewer.blues",
-                                    labels = mhi_labels),
-    fill.legend = tm_legend(title = "MHI ($)",
-                            orientation = "landscape",
-                            position = tm_pos_out("center", "bottom"),
-                            frame = FALSE),
-    col = "white", lwd = 0.05
-  ) +
+  tm_polygons(fill = "estimate", fill.scale = mhi_scale,
+              fill.legend = mhi_legend, col = "white", lwd = 0.05) +
   tm_shape(school) +
   tm_borders(col = "black", lwd = 0.8) +
   tm_title("MHI block groups with school district boundaries")
@@ -242,8 +226,7 @@ Counts use ACS table **B15003** (educational attainment for people 25+). "Bachel
 #| label: bach-load
 bach_path <- file.path(data_dir, "westchester_bach_tract_2024.rds")
 
-# Tracts at this detail use ACS 5-year (2020-2024), same vintage as Q2.
-# One-time API pull — bachelor's or higher = 022+023+024+025
+# ACS 5-year (2020-2024), same vintage as Q2. One-time API pull:
 # bach_tract <- get_acs(
 #   geography = "tract",
 #   variables = c(
@@ -272,18 +255,16 @@ bach_tract <- readRDS(bach_path)
 ```{r}
 #| label: fig-3a
 #| fig-height: 6
-# rounded thousand-width bins with non-overlapping labels
-count_breaks <- c(0, 1000, 2000, 3000, 4000, 5000)
-count_labels <- c("0–999", "1,000–1,999", "2,000–2,999",
-                  "3,000–3,999", "4,000–5,000")
-
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "bachelorsE",
-    fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = count_breaks,
-                                    values = "brewer.purples",
-                                    labels = count_labels),
+    fill.scale = tm_scale_intervals(
+      style = "fixed",
+      breaks = seq(0, 5000, by = 1000),
+      labels = c("0–999", "1,000–1,999", "2,000–2,999",
+                 "3,000–3,999", "4,000–5,000"),
+      values = "brewer.purples"
+    ),
     fill.legend = tm_legend(title = "Count bachelor's+",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -300,18 +281,19 @@ Tracts with more adults tend to have larger counts, so the darkest tracts are pa
 ```{r}
 #| label: fig-3b
 #| fig-height: 6
-# linear breaks: equal 10-point steps; labels do not share endpoints
-bach_breaks <- seq(0, 100, by = 10)
-bach_labels <- c("0–9", "10–19", "20–29", "30–39", "40–49",
-                 "50–59", "60–69", "70–79", "80–89", "90–100")
+# linear breaks: equal 10-point steps
+bach_scale <- tm_scale_intervals(
+  style = "fixed",
+  breaks = seq(0, 100, by = 10),
+  labels = c("0–9", "10–19", "20–29", "30–39", "40–49",
+             "50–59", "60–69", "70–79", "80–89", "90–100"),
+  values = "brewer.purples"
+)
 
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = bach_breaks,
-                                    values = "brewer.purples",
-                                    labels = bach_labels),
+    fill.scale = bach_scale,
     fill.legend = tm_legend(title = "% bachelor's+",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -330,10 +312,7 @@ tm_shape(bach_tract) +
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = bach_breaks,
-                                    values = "brewer.purples",
-                                    labels = bach_labels),
+    fill.scale = bach_scale,
     fill.legend = tm_legend(title = "% bachelor's+", frame = FALSE),
     fill.chart = tm_chart_histogram(),
     col = "white", lwd = 0.2
@@ -348,7 +327,6 @@ Observations: the bins are uneven. The tallest bin is 40–49% (46 tracts). Near
 ```{r}
 #| label: fig-3d-quantile
 #| fig-height: 6
-# tmap formats quantile legend labels without shared endpoints
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
@@ -423,7 +401,6 @@ ggplot(poles) +
 
 ```{r}
 #| label: fig-4c
-# lon/lat coordinates for ggdensity
 pole_coords <- poles |>
   st_transform(4326) |>
   st_coordinates() |>
