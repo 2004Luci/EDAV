@@ -74,7 +74,7 @@ tmap_arrange(muni_map, school_map, ncol = 2)
 
 #### b)
 
-The two maps divide the county in different ways. There are 43 municipalities and 41 school districts, and their borders mostly do not line up. Many school districts cover parts of several towns (for example, Bedford covers parts of five), and many towns are split among several districts. Some school districts share a name with a town but have a different shape. The cities (Yonkers, Mount Vernon, New Rochelle, White Plains, Rye, Peekskill) are where the two systems match most closely. In the north, towns and districts are large; in the south, both are small and packed together.
+There are **45 municipal polygons** in the GIS file but only **41 school districts**, and the two sets of boundaries do not line up. Two municipalities (Briarcliff Manor and Mamaroneck Village) each appear as two separate polygons in the source file, so there are **43 unique municipality names** (we combine those pieces into one polygon each for the maps above). Some districts match a single town (Scarsdale, Yonkers, Mount Vernon). Others span several towns: Bedford covers parts of Bedford, Pound Ridge, Mount Kisco, North Castle and New Castle. Some towns are split among several districts: Greenburgh contains Edgemont, Hastings, Ardsley, Elmsford, Irvington and others.
 
 #### c)
 
@@ -417,17 +417,17 @@ Use **sf** and **ggplot2** (and **ggdensity** for the heatmap).
 ```{r}
 #| label: poles-load
 # Saved locally from Westchester GIS DataHub_Infrastructure / Utility Poles
-poles <- readRDS(file.path(data_dir, "utility_poles.rds"))
+poles <- read_sf(file.path(data_dir, "utility_poles.geojson"))
 dim(poles)
 ```
+
+The utility poles dataset contains 187,496 observations and 3 columns (2 attribute variables plus the geometry column).
 
 #### b)
 
 ```{r}
 #| label: fig-4b
-poles_sf <- st_as_sf(poles, coords = c("lon", "lat"), crs = 4326)
-
-ggplot(poles_sf) +
+ggplot(poles) +
   geom_sf(size = 0.05, alpha = 0.25) +
   theme_minimal(12)
 ```
@@ -436,7 +436,14 @@ ggplot(poles_sf) +
 
 ```{r}
 #| label: fig-4c
-ggplot(poles, aes(lon, lat)) +
+# lon/lat coordinates for ggdensity
+pole_coords <- poles |>
+  st_transform(4326) |>
+  st_coordinates() |>
+  as_tibble() |>
+  rename(lon = X, lat = Y)
+
+ggplot(pole_coords, aes(lon, lat)) +
   geom_hdr(aes(fill = after_stat(probs)), alpha = 1) +
   scale_fill_brewer(palette = "YlOrRd") +
   coord_quickmap() +
@@ -449,10 +456,10 @@ ggplot(poles, aes(lon, lat)) +
 ```{r}
 #| label: fig-4d
 #| fig-height: 7.5
-muni_ll <- st_transform(muni, 4326)  # same lon/lat as the poles
+muni_ll <- st_transform(muni, 4326)
 
 ggplot() +
-  geom_hdr(data = poles, aes(lon, lat, fill = after_stat(probs)),
+  geom_hdr(data = pole_coords, aes(lon, lat, fill = after_stat(probs)),
            alpha = 1) +
   scale_fill_brewer(palette = "YlOrRd") +
   geom_sf(data = muni_ll, fill = NA, color = "black", linewidth = 0.3) +
