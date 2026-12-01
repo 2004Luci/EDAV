@@ -272,31 +272,18 @@ bach_tract <- readRDS(bach_path)
 ```{r}
 #| label: fig-3a
 #| fig-height: 6
-# equal-width count bins with non-overlapping legend labels
-count_brks <- seq(0, max(bach_tract$bachelorsE, na.rm = TRUE), length.out = 6)
-count_labs <- sprintf("%s–%s",
-                      format(ceiling(count_brks[-6]), big.mark = ",",
-                             scientific = FALSE, trim = TRUE),
-                      format(floor(count_brks[-1]), big.mark = ",",
-                             scientific = FALSE, trim = TRUE))
-# fix first lower bound to 0 and make bins abut without overlap
-count_labs[1] <- paste0("0–", format(floor(count_brks[2]), big.mark = ",",
-                                      scientific = FALSE, trim = TRUE))
-for (i in 2:5) {
-  count_labs[i] <- paste0(
-    format(floor(count_brks[i]) + 1, big.mark = ",", scientific = FALSE, trim = TRUE),
-    "–",
-    format(floor(count_brks[i + 1]), big.mark = ",", scientific = FALSE, trim = TRUE)
-  )
-}
+# rounded thousand-width bins with non-overlapping labels
+count_breaks <- c(0, 1000, 2000, 3000, 4000, 5000)
+count_labels <- c("0–999", "1,000–1,999", "2,000–2,999",
+                  "3,000–3,999", "4,000–5,000")
 
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "bachelorsE",
     fill.scale = tm_scale_intervals(style = "fixed",
-                                    breaks = count_brks,
+                                    breaks = count_breaks,
                                     values = "brewer.purples",
-                                    labels = count_labs),
+                                    labels = count_labels),
     fill.legend = tm_legend(title = "Count bachelor's+",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
