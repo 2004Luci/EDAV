@@ -107,7 +107,7 @@ muni |>
   arrange(desc(pct_in_bedford))
 ```
 
-Towns with area in the Bedford school district: **Mount Kisco** (all of it), **Pound Ridge** (most of it), **Bedford** (about two-thirds), and parts of **New Castle** and **North Castle**. Somers and Lewisboro only touch the district boundary (less than 0.1% of their area, a digitizing sliver), so they are not counted.
+Five towns have a real share of area in the Bedford school district: **Mount Kisco** (~100%), **Pound Ridge** (~96%), **Bedford** (~66%), **New Castle** (~12%), and **North Castle** (~12%). Lewisboro and Somers also appear in the raw intersection, but only as tiny digitizing slivers (under 0.1% of each town), so they are not counted.
 
 ### 2. Median Household Income
 
