@@ -22,14 +22,11 @@ library(tidycensus)
 library(tmap)
 library(ggdensity)
 
-# Census API key lives in a local .Renviron as CENSUS_API_KEY
-# (read automatically by tidycensus)
-
+# Census API key is read by tidycensus from a local .Renviron (CENSUS_API_KEY)
 data_dir <- "data"
 
-# project to UTM 18N (meters) so areas are planar
-# Briarcliff Manor and Mamaroneck Village come in two pieces each,
-# so combine pieces into one polygon per municipality
+# UTM 18N (meters) so areas are planar; Briarcliff Manor and
+# Mamaroneck Village come in two pieces each, so merge by NAME
 muni <- read_sf(file.path(data_dir, "municipal.geojson")) |>
   st_transform(32618) |>
   st_make_valid() |>
@@ -74,7 +71,7 @@ tmap_arrange(muni_map, school_map, ncol = 2)
 
 #### b)
 
-The two maps divide the county in different ways. There are 43 municipalities and 41 school districts, and their borders mostly do not line up. Many school districts cover parts of several towns (for example, Bedford covers parts of five), and many towns are split among several districts. Some school districts share a name with a town but have a different shape. The cities (Yonkers, Mount Vernon, New Rochelle, White Plains, Rye, Peekskill) are where the two systems match most closely. In the north, towns and districts are large; in the south, both are small and packed together.
+There are **45 municipal polygons** in the GIS file but only **41 school districts**, and the two sets of boundaries do not line up. Two municipalities (Briarcliff Manor and Mamaroneck Village) each appear as two separate polygons in the source file, so there are **43 unique municipality names** (we combine those pieces into one polygon each for the maps above). Some districts match a single town (Scarsdale, Yonkers, Mount Vernon). Others span several towns: Bedford covers parts of Bedford, Pound Ridge, Mount Kisco, North Castle and New Castle. Some towns are split among several districts: Greenburgh contains Edgemont, Hastings, Ardsley, Elmsford, Irvington and others.
 
 #### c)
 
@@ -107,7 +104,7 @@ muni |>
   arrange(desc(pct_in_bedford))
 ```
 
-Towns with area in the Bedford school district: **Mount Kisco** (all of it), **Pound Ridge** (most of it), **Bedford** (about two-thirds), and parts of **New Castle** and **North Castle**. Somers and Lewisboro only touch the district boundary (less than 0.1% of their area, a digitizing sliver), so they are not counted.
+Five towns have a real share of area in the Bedford school district: **Mount Kisco** (~100%), **Pound Ridge** (~96%), **Bedford** (~66%), **New Castle** (~12%), and **North Castle** (~12%). Lewisboro and Somers also appear in the raw intersection, but only as tiny digitizing slivers (under 0.1% of each town), so they are not counted.
 
 ### 2. Median Household Income
 
@@ -137,8 +134,8 @@ Source: Walker and Herman, "Basic usage of tidycensus", *Geography in tidycensus
 #| label: mhi-load
 mhi_path <- file.path(data_dir, "westchester_mhi_bg_2024.rds")
 
-# Block groups are not published in ACS 1-year; use ACS 5-year (2020-2024).
-# One-time API pull
+# Block groups are not in ACS 1-year; use ACS 5-year (2020-2024).
+# One-time API pull:
 # mhi_bg <- get_acs(
 #   geography = "block group",
 #   variables = "B19013_001",
@@ -179,22 +176,22 @@ Observations:
 ```{r}
 #| label: fig-2c
 #| fig-height: 6
-# $250,001 is the ACS top-code, so the last class is "250k+"
-mhi_labels <- c("0-50k", "50-100k", "100-150k", "150-200k",
-                "200-250k", "250k+")
+# last break is the ACS top-code ($250,001)
+mhi_scale <- tm_scale_intervals(
+  style = "fixed",
+  breaks = c(0, 50000, 100000, 150000, 200000, 250001),
+  labels = c("0–49,999", "50,000–99,999", "100,000–149,999",
+             "150,000–199,999", "200,000–250,001"),
+  values = "brewer.blues"
+)
+mhi_legend <- tm_legend(title = "MHI ($)",
+                        orientation = "landscape",
+                        position = tm_pos_out("center", "bottom"),
+                        frame = FALSE)
 
 tm_shape(mhi_bg) +
-  tm_polygons(
-    fill = "estimate",
-    fill.scale = tm_scale_intervals(style = "pretty",
-                                    values = "brewer.blues",
-                                    labels = mhi_labels),
-    fill.legend = tm_legend(title = "MHI",
-                            orientation = "landscape",
-                            position = tm_pos_out("center", "bottom"),
-                            frame = FALSE),
-    col = "white", lwd = 0.1
-  ) +
+  tm_polygons(fill = "estimate", fill.scale = mhi_scale,
+              fill.legend = mhi_legend, col = "white", lwd = 0.1) +
   tm_title("Median household income by block group (2024)")
 ```
 
@@ -204,17 +201,8 @@ tm_shape(mhi_bg) +
 #| label: fig-2d
 #| fig-height: 6
 tm_shape(mhi_bg) +
-  tm_polygons(
-    fill = "estimate",
-    fill.scale = tm_scale_intervals(style = "pretty",
-                                    values = "brewer.blues",
-                                    labels = mhi_labels),
-    fill.legend = tm_legend(title = "MHI",
-                            orientation = "landscape",
-                            position = tm_pos_out("center", "bottom"),
-                            frame = FALSE),
-    col = "white", lwd = 0.05
-  ) +
+  tm_polygons(fill = "estimate", fill.scale = mhi_scale,
+              fill.legend = mhi_legend, col = "white", lwd = 0.05) +
   tm_shape(school) +
   tm_borders(col = "black", lwd = 0.8) +
   tm_title("MHI block groups with school district boundaries")
@@ -238,8 +226,7 @@ Counts use ACS table **B15003** (educational attainment for people 25+). "Bachel
 #| label: bach-load
 bach_path <- file.path(data_dir, "westchester_bach_tract_2024.rds")
 
-# Tracts at this detail use ACS 5-year (2020-2024), same vintage as Q2.
-# One-time API pull — bachelor's or higher = 022+023+024+025
+# ACS 5-year (2020-2024), same vintage as Q2. One-time API pull:
 # bach_tract <- get_acs(
 #   geography = "tract",
 #   variables = c(
@@ -271,8 +258,13 @@ bach_tract <- readRDS(bach_path)
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "bachelorsE",
-    fill.scale = tm_scale_intervals(style = "pretty",
-                                    values = "brewer.purples"),
+    fill.scale = tm_scale_intervals(
+      style = "fixed",
+      breaks = seq(0, 5000, by = 1000),
+      labels = c("0–999", "1,000–1,999", "2,000–2,999",
+                 "3,000–3,999", "4,000–5,000"),
+      values = "brewer.purples"
+    ),
     fill.legend = tm_legend(title = "Count bachelor's+",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -290,16 +282,18 @@ Tracts with more adults tend to have larger counts, so the darkest tracts are pa
 #| label: fig-3b
 #| fig-height: 6
 # linear breaks: equal 10-point steps
-bach_breaks <- seq(0, 100, by = 10)
-bach_labels <- c("0-10", "10-20", "20-30", "30-40", "40-50",
-                 "50-60", "60-70", "70-80", "80-90", "90-100")
+bach_scale <- tm_scale_intervals(
+  style = "fixed",
+  breaks = seq(0, 100, by = 10),
+  labels = c("0–9", "10–19", "20–29", "30–39", "40–49",
+             "50–59", "60–69", "70–79", "80–89", "90–100"),
+  values = "brewer.purples"
+)
 
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale(breaks = bach_breaks,
-                          values = "brewer.purples",
-                          labels = bach_labels),
+    fill.scale = bach_scale,
     fill.legend = tm_legend(title = "% bachelor's+",
                             orientation = "landscape",
                             position = tm_pos_out("center", "bottom"),
@@ -318,9 +312,7 @@ tm_shape(bach_tract) +
 tm_shape(bach_tract) +
   tm_polygons(
     fill = "pct_bach",
-    fill.scale = tm_scale(breaks = bach_breaks,
-                          values = "brewer.purples",
-                          labels = bach_labels),
+    fill.scale = bach_scale,
     fill.legend = tm_legend(title = "% bachelor's+", frame = FALSE),
     fill.chart = tm_chart_histogram(),
     col = "white", lwd = 0.2
@@ -328,7 +320,7 @@ tm_shape(bach_tract) +
   tm_title("Bachelor's or higher as % of population 25+ (linear breaks)")
 ```
 
-Observations: the bins are uneven. The tallest bin is 40-50% (46 tracts). Nearby bins are also busy (36 in 30-40%, 29 each in 50-60% and 60-70%, 35 in 70-80%). The ends are nearly empty: only 4 tracts below 10% and 2 above 90%. So most of the map uses the middle shades, and the lightest and darkest colors are used for only a few tracts, which makes those few tracts stand out.
+Observations: the bins are uneven. The tallest bin is 40–49% (46 tracts). Nearby bins are also busy (36 in 30–39%, 29 each in 50–59% and 60–69%, 35 in 70–79%). The ends are nearly empty: only 4 tracts below 10% and 2 above 90%. So most of the map uses the middle shades, and the lightest and darkest colors are used for only a few tracts, which makes those few tracts stand out.
 
 #### d)
 
@@ -390,17 +382,17 @@ Use **sf** and **ggplot2** (and **ggdensity** for the heatmap).
 ```{r}
 #| label: poles-load
 # Saved locally from Westchester GIS DataHub_Infrastructure / Utility Poles
-poles <- readRDS(file.path(data_dir, "utility_poles.rds"))
+poles <- read_sf(file.path(data_dir, "utility_poles.geojson"))
 dim(poles)
 ```
+
+The utility poles dataset contains 187,496 observations and 3 columns (2 attribute variables plus the geometry column).
 
 #### b)
 
 ```{r}
 #| label: fig-4b
-poles_sf <- st_as_sf(poles, coords = c("lon", "lat"), crs = 4326)
-
-ggplot(poles_sf) +
+ggplot(poles) +
   geom_sf(size = 0.05, alpha = 0.25) +
   theme_minimal(12)
 ```
@@ -409,7 +401,13 @@ ggplot(poles_sf) +
 
 ```{r}
 #| label: fig-4c
-ggplot(poles, aes(lon, lat)) +
+pole_coords <- poles |>
+  st_transform(4326) |>
+  st_coordinates() |>
+  as_tibble() |>
+  rename(lon = X, lat = Y)
+
+ggplot(pole_coords, aes(lon, lat)) +
   geom_hdr(aes(fill = after_stat(probs)), alpha = 1) +
   scale_fill_brewer(palette = "YlOrRd") +
   coord_quickmap() +
@@ -422,10 +420,10 @@ ggplot(poles, aes(lon, lat)) +
 ```{r}
 #| label: fig-4d
 #| fig-height: 7.5
-muni_ll <- st_transform(muni, 4326)  # same lon/lat as the poles
+muni_ll <- st_transform(muni, 4326)
 
 ggplot() +
-  geom_hdr(data = poles, aes(lon, lat, fill = after_stat(probs)),
+  geom_hdr(data = pole_coords, aes(lon, lat, fill = after_stat(probs)),
            alpha = 1) +
   scale_fill_brewer(palette = "YlOrRd") +
   geom_sf(data = muni_ll, fill = NA, color = "black", linewidth = 0.3) +
