@@ -358,7 +358,7 @@ tm_shape(bach_tract) +
 
 **Results:** both maps in d) show much more variation than the linear map in b). The general pattern is the same in all three: the highest shares are in the north-east (Bedford, Pound Ridge, North Salem, Lewisboro), along the Long Island Sound side, and in a band through Scarsdale and Bronxville. The lowest shares are in the southern cities (Yonkers, Mount Vernon) and parts of Peekskill, Ossining and Port Chester. At the top end the two maps are similar (darkest class starts near 70-73%). The difference is at the bottom: the quantile map's lightest class covers everything below about 33% (about 48 tracts), so much of the south-west looks equally low, while Jenks puts only the tracts below about 24% in the lightest class, so the few very low tracts stand out more.
 
-**Linear (equal-width) breaks**, part b)
+**Linear (equal-width) breaks**
 
 - Advantages: easy to read and explain; each color step is the same 10 percentage points, so color differences mean the same thing everywhere on the scale.
 - Disadvantages: because the data are bunched in the middle, most tracts get middle colors and the extreme classes are nearly empty. Differences among the many middle tracts are hidden.
