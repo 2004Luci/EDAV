@@ -1,0 +1,39 @@
+```{r}
+
+install.packages("fastshap", repos = c(" (opens in new tab)https://bgreenwell.r-universe.dev", " (opens in new tab)https://cloud.r-project.org"))
+
+
+library(randomForest)
+library(tidyverse)
+mushrooms <- read.csv("mushrooms.csv", stringsAsFactors = TRUE)
+set.seed(5293)
+n <- nrow(mushrooms)
+test_set <- sample(n, 100)
+train_dat <- mushrooms[2:n, ]
+test_dat <- mushrooms[test_set,]
+mod <- randomForest(type ~ ., data = train_dat)
+mod
+
+```
+
+
+```{r}
+
+# first need to define since predict() returns a 2 column matrix for 
+# randomForest; we need a vector--
+# see pred_wrapper in fastshap::explain() help
+pred <- function(model, newdata) {
+  predict(model, newdata = newdata, type = "prob")[, "poisonous"]
+}
+
+shap_values <- fastshap::explain(
+  mod, 
+  X = train_dat,           
+  feature_names = colnames(train_dat |> dplyr::select(-type)),
+  pred_wrapper = pred, 
+  nsim = 5,
+  newdata = mushrooms[1,],
+  adjust = TRUE
+)
+
+```
